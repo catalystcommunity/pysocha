@@ -9,4 +9,4 @@ job:
   timeout: 1800
   disable_run_local: true
 environment:
-  GH_TOKEN: "${secret:catalystcommunity/ci:githubpat}"
+  VCSSTAR_GIT_TOKEN: "${secret:catalystcommunity/pysocha/release:git}"

@@ -3,7 +3,8 @@
 tag=$REACTORCIDE_BRANCH
 [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
 [[ "$(git rev-parse HEAD)" = "$REACTORCIDE_SHA" ]]
-repo=https://github.com/catalystcommunity/pysocha.git
+repo=https://vcsstar.catalystsquad.com/catalystcommunity/pysocha.git
+[[ "$(git remote get-url origin)" = "$repo" && "$REACTORCIDE_CI_SOURCE_URL" = "$repo" ]]
 [[ "$(git ls-remote --refs "$repo" "refs/tags/$tag" | cut -f1)" = "$REACTORCIDE_SHA" ]]
 # Keep fetch state out of the shared checkout.
 refs=$(mktemp -d)
