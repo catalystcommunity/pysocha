@@ -6,7 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
-REPO = "https://github.com/catalystcommunity/pysocha.git"
+REPO = "https://vcsstar.catalystsquad.com/catalystcommunity/pysocha.git"
 VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 
@@ -31,12 +31,20 @@ def main():
     section = Path("pyproject.toml").read_text().split("[project]\n", 1)[1].split("\n[", 1)[0]
     floor = tuple(map(int, re.search(r'^version = "(\d+)\.(\d+)\.(\d+)"$', section, re.M).groups()))
     env = os.environ.copy()
-    credentials = ("x-access-token:" + env.pop("GH_TOKEN")).encode()
+    for flags in ([], ["--push"]):
+        origin = subprocess.check_output(["git", "remote", "get-url", *flags, "--all", "origin"], text=True)
+        if origin.splitlines() != [REPO]:
+            raise RuntimeError("The release requires the Pysocha VCSStar origin")
+    if env.get("REACTORCIDE_CI_SOURCE_URL") != REPO:
+        raise RuntimeError("The trusted CI checkout must use Pysocha on VCSStar")
+    credentials = ("git:" + env.pop("VCSSTAR_GIT_TOKEN")).encode()
     env.update(
         GIT_TERMINAL_PROMPT="0",
-        GIT_CONFIG_COUNT="1",
-        GIT_CONFIG_KEY_0="http.https://github.com/.extraHeader",
+        GIT_CONFIG_COUNT="2",
+        GIT_CONFIG_KEY_0=f"http.{REPO}.extraHeader",
         GIT_CONFIG_VALUE_0="Authorization: Basic " + base64.b64encode(credentials).decode(),
+        GIT_CONFIG_KEY_1="http.followRedirects",
+        GIT_CONFIG_VALUE_1="false",
     )
     push_tag(REPO, sha, floor, env)
 
@@ -46,7 +54,7 @@ def push_tag(repo, sha, floor, env):
         refs = subprocess.check_output(["git", "ls-remote", "--tags", "--refs", repo, "refs/tags/v*"], text=True)
         tag, create = next_tag(refs, sha, floor)
         if create:
-            # A Git push produces the push webhook that Reactorcide maps to tag_created.
+            # VCSStar sends the tag event to Reactorcide.
             push = subprocess.run(["git", "push", repo, sha + ":refs/tags/" + tag], env=env)
             if push.returncode:
                 # Retry a concurrent allocation. Surface transport and permissions errors.

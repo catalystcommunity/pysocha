@@ -18,6 +18,18 @@ echo "$hash  $work/gh.tgz" | sha256sum -c -
 tar -xzf "$work/gh.tgz" -C "$work" --strip-components=2 "gh_2.82.1_linux_$arch/bin/gh"
 export GH_REPO=catalystcommunity/pysocha
 gh="$work/gh"
+# GitHub publishes the downloads after the VCSStar tag reaches the mirror.
+ref="refs/tags/$tag"
+deadline=$((SECONDS + 900))
+while true; do
+    mirrored=$(git ls-remote --refs https://github.com/catalystcommunity/pysocha.git "$ref" | cut -f1)
+    [[ "$mirrored" != "$REACTORCIDE_SHA" ]] || break
+    if [[ -n "$mirrored" || $SECONDS -ge $deadline ]]; then
+        echo "GitHub did not mirror $tag at the tested commit" >&2
+        exit 1
+    fi
+    sleep 15
+done
 if ! "$gh" release view "$tag" --json isDraft >/dev/null 2>&1; then
     "$gh" release create "$tag" --verify-tag --draft --title "Pysocha $tag" --generate-notes
 fi
